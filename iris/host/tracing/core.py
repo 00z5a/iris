@@ -122,17 +122,20 @@ class Tracing:
         """Build Perfetto trace events from captured data."""
         trace_events = []
 
+        # Copy each buffer to the host once: .item() synchronizes with the GPU for every field of every event.
+        columns = {name: buffer[:num_events].tolist() for name, buffer in self.trace_buffers.items()}
+
         for i in range(num_events):
-            event_id = int(self.trace_buffers["event_id"][i].item())
+            event_id = columns["event_id"][i]
             event_name = EVENT_NAMES.get(event_id, f"unknown_{event_id}")
 
-            pid = int(self.trace_buffers["pid"][i].item())
-            cur_rank = int(self.trace_buffers["cur_rank"][i].item())
-            target_rank = int(self.trace_buffers["target_rank"][i].item())
-            xcc_id = int(self.trace_buffers["xcc_id"][i].item())
-            cu_id = int(self.trace_buffers["cu_id"][i].item())
-            begin_ts = int(self.trace_buffers["timestamp"][i].item())
-            end_ts = int(self.trace_buffers["duration_cycles"][i].item())
+            pid = columns["pid"][i]
+            cur_rank = columns["cur_rank"][i]
+            target_rank = columns["target_rank"][i]
+            xcc_id = columns["xcc_id"][i]
+            cu_id = columns["cu_id"][i]
+            begin_ts = columns["timestamp"][i]
+            end_ts = columns["duration_cycles"][i]
 
             # Compute duration (0 = instant event)
             duration_cycles = (end_ts - begin_ts) if end_ts > 0 else 0
@@ -146,14 +149,14 @@ class Tracing:
                 "tid": f"XCC{xcc_id}_CU{cu_id}",
                 "args": {
                     "program_id": pid,
-                    "pid_m": int(self.trace_buffers["pid_m"][i].item()),
-                    "pid_n": int(self.trace_buffers["pid_n"][i].item()),
+                    "pid_m": columns["pid_m"][i],
+                    "pid_n": columns["pid_n"][i],
                     "target_rank": target_rank,
-                    "address": hex(int(self.trace_buffers["address"][i].item())),
+                    "address": hex(columns["address"][i]),
                     "xcc_id": xcc_id,
                     "cu_id": cu_id,
-                    "op_index": int(self.trace_buffers["op_index"][i].item()),
-                    "payload_size": int(self.trace_buffers["payload_size"][i].item()),
+                    "op_index": columns["op_index"][i],
+                    "payload_size": columns["payload_size"][i],
                 },
             }
 
